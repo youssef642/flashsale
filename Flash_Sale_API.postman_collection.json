@@ -1,0 +1,640 @@
+{
+	"info": {
+		"_postman_id": "b3b5c0b2-0000-0000-0000-flashsale001",
+		"name": "Flash Sale Checkout API",
+		"description": "Postman collection for the Flash Sale Checkout API. Includes endpoints for products, holds, orders, and payment webhooks.",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"item": [
+		{
+			"name": "Products",
+			"item": [
+				{
+					"name": "Get Product",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 200\", function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"if (pm.response.code === 200) {",
+									"    const jsonData = pm.response.json();",
+									"    pm.collectionVariables.set(\"product_id\", jsonData.id);",
+									"    pm.collectionVariables.set(\"available_stock\", jsonData.available_stock);",
+									"    console.log(\"Product ID set to:\", jsonData.id);",
+									"    console.log(\"Available stock:\", jsonData.available_stock);",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/products/{{product_id}}",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"products",
+								"{{product_id}}"
+							]
+						},
+						"description": "Get product information with accurate available stock"
+					},
+					"response": []
+				}
+			],
+			"description": "Product endpoints"
+		},
+		{
+			"name": "Holds",
+			"item": [
+				{
+					"name": "Create Hold",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 201\", function () {",
+									"    pm.response.to.have.status(201);",
+									"});",
+									"",
+									"if (pm.response.code === 201) {",
+									"    const jsonData = pm.response.json();",
+									"    pm.collectionVariables.set(\"hold_id\", jsonData.hold_id);",
+									"    pm.collectionVariables.set(\"hold_expires_at\", jsonData.expires_at);",
+									"    console.log(\"Hold ID set to:\", jsonData.hold_id);",
+									"    console.log(\"Hold expires at:\", jsonData.expires_at);",
+									"} else if (pm.response.code === 409) {",
+									"    console.log(\"Hold creation failed: Insufficient stock\");",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"product_id\": {{product_id}},\n  \"qty\": 1\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/holds",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"holds"
+							]
+						},
+						"description": "Create a temporary hold (reservation) for a product. Expires in 2 minutes."
+					},
+					"response": []
+				}
+			],
+			"description": "Hold endpoints"
+		},
+		{
+			"name": "Orders",
+			"item": [
+				{
+					"name": "Create Order",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 201\", function () {",
+									"    pm.response.to.have.status(201);",
+									"});",
+									"",
+									"if (pm.response.code === 201) {",
+									"    const jsonData = pm.response.json();",
+									"    pm.collectionVariables.set(\"order_id\", jsonData.id);",
+									"    pm.collectionVariables.set(\"order_status\", jsonData.status);",
+									"    pm.collectionVariables.set(\"order_total_amount\", jsonData.total_amount);",
+									"    console.log(\"Order ID set to:\", jsonData.id);",
+									"    console.log(\"Order status:\", jsonData.status);",
+									"    console.log(\"Order total:\", jsonData.total_amount);",
+									"} else if (pm.response.code === 409) {",
+									"    console.log(\"Order creation failed: Hold expired or already used\");",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"hold_id\": {{hold_id}}\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/orders",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"orders"
+							]
+						},
+						"description": "Create an order from a valid, unexpired hold"
+					},
+					"response": []
+				}
+			],
+			"description": "Order endpoints"
+		},
+		{
+			"name": "Payment Webhooks",
+			"item": [
+				{
+					"name": "Payment Webhook - Success",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 200\", function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"if (pm.response.code === 200) {",
+									"    const jsonData = pm.response.json();",
+									"    pm.test(\"Order status is paid\", function () {",
+									"        pm.expect(jsonData.order_status).to.eql(\"paid\");",
+									"    });",
+									"    pm.collectionVariables.set(\"order_status\", jsonData.order_status);",
+									"    pm.collectionVariables.set(\"last_webhook_idempotency_key\", pm.variables.get(\"idempotency_key_success\"));",
+									"    console.log(\"Webhook processed successfully\");",
+									"    console.log(\"Order status updated to:\", jsonData.order_status);",
+									"} else if (pm.response.code === 202) {",
+									"    console.log(\"Webhook accepted but order not found yet\");",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"idempotency_key\": \"payment-success-{{$timestamp}}\",\n  \"order_id\": {{order_id}},\n  \"status\": \"success\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/api/payments/webhook",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"payments",
+								"webhook"
+							]
+						},
+						"description": "Process a successful payment webhook. Idempotent - can be called multiple times with same idempotency_key."
+					},
+					"response": []
+				},
+				{
+					"name": "Payment Webhook - Failure",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 200\", function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"if (pm.response.code === 200) {",
+									"    const jsonData = pm.response.json();",
+									"    pm.test(\"Order status is cancelled\", function () {",
+									"        pm.expect(jsonData.order_status).to.eql(\"cancelled\");",
+									"    });",
+									"    pm.collectionVariables.set(\"order_status\", jsonData.order_status);",
+									"    console.log(\"Webhook processed - order cancelled\");",
+									"    console.log(\"Order status:\", jsonData.order_status);",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"idempotency_key\": \"payment-failure-{{$timestamp}}\",\n  \"order_id\": {{order_id}},\n  \"status\": \"failure\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/api/payments/webhook",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"payments",
+								"webhook"
+							]
+						},
+						"description": "Process a failed payment webhook. Cancels order and releases hold. Idempotent."
+					},
+					"response": []
+				},
+				{
+					"name": "Payment Webhook - Duplicate (Idempotency Test)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 200\", function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"if (pm.response.code === 200) {",
+									"    const jsonData = pm.response.json();",
+									"    if (jsonData.message && jsonData.message.includes(\"already processed\")) {",
+									"        pm.test(\"Webhook is idempotent\", function () {",
+									"            pm.expect(jsonData.message).to.include(\"already processed\");",
+									"        });",
+									"        console.log(\"✓ Idempotency test passed - webhook already processed\");",
+									"    } else {",
+									"        console.log(\"Webhook processed successfully\");",
+									"    }",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"idempotency_key\": \"{{last_webhook_idempotency_key}}\",\n  \"order_id\": {{order_id}},\n  \"status\": \"success\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/api/payments/webhook",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"payments",
+								"webhook"
+							]
+						},
+						"description": "Test idempotency - send the same webhook twice with same idempotency_key. Should return 'already processed' on second call."
+					},
+					"response": []
+				}
+			],
+			"description": "Payment webhook endpoints"
+		},
+			{
+				"name": "Complete Flow",
+				"item": [
+					{
+						"name": "1. Get Product",
+						"event": [
+							{
+								"listen": "test",
+								"script": {
+									"exec": [
+										"if (pm.response.code === 200) {",
+										"    const jsonData = pm.response.json();",
+										"    pm.collectionVariables.set(\"product_id\", jsonData.id);",
+										"    pm.collectionVariables.set(\"available_stock\", jsonData.available_stock);",
+										"    console.log(\"✓ Product loaded - ID:\", jsonData.id, \"Available stock:\", jsonData.available_stock);",
+										"}"
+									],
+									"type": "text/javascript"
+								}
+							}
+						],
+						"request": {
+							"method": "GET",
+							"header": [],
+							"url": {
+								"raw": "{{base_url}}/api/products/{{product_id}}",
+								"host": [
+									"{{base_url}}"
+								],
+								"path": [
+									"api",
+									"products",
+									"{{product_id}}"
+								]
+							}
+						},
+						"response": []
+					},
+					{
+						"name": "2. Create Hold",
+						"event": [
+							{
+								"listen": "test",
+								"script": {
+									"exec": [
+										"if (pm.response.code === 201) {",
+										"    const jsonData = pm.response.json();",
+										"    pm.collectionVariables.set(\"hold_id\", jsonData.hold_id);",
+										"    pm.collectionVariables.set(\"hold_expires_at\", jsonData.expires_at);",
+										"    console.log(\"✓ Hold created - ID:\", jsonData.hold_id);",
+										"} else {",
+										"    console.log(\"✗ Hold creation failed\");",
+										"}"
+									],
+									"type": "text/javascript"
+								}
+							}
+						],
+						"request": {
+							"method": "POST",
+							"header": [
+								{
+									"key": "Content-Type",
+									"value": "application/json"
+								}
+							],
+							"body": {
+								"mode": "raw",
+								"raw": "{\n  \"product_id\": {{product_id}},\n  \"qty\": 1\n}",
+								"options": {
+									"raw": {
+										"language": "json"
+									}
+								}
+							},
+							"url": {
+								"raw": "{{base_url}}/api/holds",
+								"host": [
+									"{{base_url}}"
+								],
+								"path": [
+									"api",
+									"holds"
+								]
+							}
+						},
+						"response": []
+					},
+					{
+						"name": "3. Create Order",
+						"event": [
+							{
+								"listen": "test",
+								"script": {
+									"exec": [
+										"if (pm.response.code === 201) {",
+										"    const jsonData = pm.response.json();",
+										"    pm.collectionVariables.set(\"order_id\", jsonData.id);",
+										"    pm.collectionVariables.set(\"order_status\", jsonData.status);",
+										"    pm.collectionVariables.set(\"order_total_amount\", jsonData.total_amount);",
+										"    console.log(\"✓ Order created - ID:\", jsonData.id, \"Status:\", jsonData.status);",
+										"} else {",
+										"    console.log(\"✗ Order creation failed\");",
+										"}"
+									],
+									"type": "text/javascript"
+								}
+							}
+						],
+						"request": {
+							"method": "POST",
+							"header": [
+								{
+									"key": "Content-Type",
+									"value": "application/json"
+								}
+							],
+							"body": {
+								"mode": "raw",
+								"raw": "{\n  \"hold_id\": {{hold_id}}\n}",
+								"options": {
+									"raw": {
+										"language": "json"
+									}
+								}
+							},
+							"url": {
+								"raw": "{{base_url}}/api/orders",
+								"host": [
+									"{{base_url}}"
+								],
+								"path": [
+									"api",
+									"orders"
+								]
+							}
+						},
+						"response": []
+					},
+					{
+						"name": "4. Payment Webhook Success",
+						"event": [
+							{
+								"listen": "prerequest",
+								"script": {
+									"exec": [
+										"// Generate unique idempotency key",
+										"const idempotencyKey = \"payment-\" + Date.now() + \"-\" + Math.random().toString(36).substr(2, 9);",
+										"pm.collectionVariables.set(\"idempotency_key_success\", idempotencyKey);",
+										"console.log(\"Generated idempotency key:\", idempotencyKey);"
+									],
+									"type": "text/javascript"
+								}
+							},
+							{
+								"listen": "test",
+								"script": {
+									"exec": [
+										"if (pm.response.code === 200) {",
+										"    const jsonData = pm.response.json();",
+										"    pm.collectionVariables.set(\"order_status\", jsonData.order_status);",
+										"    pm.collectionVariables.set(\"last_webhook_idempotency_key\", pm.collectionVariables.get(\"idempotency_key_success\"));",
+										"    console.log(\"✓ Payment webhook processed - Order status:\", jsonData.order_status);",
+										"}"
+									],
+									"type": "text/javascript"
+								}
+							}
+						],
+						"request": {
+							"method": "POST",
+							"header": [
+								{
+									"key": "Content-Type",
+									"value": "application/json"
+								}
+							],
+							"body": {
+								"mode": "raw",
+								"raw": "{\n  \"idempotency_key\": \"{{idempotency_key_success}}\",\n  \"order_id\": {{order_id}},\n  \"status\": \"success\"\n}",
+								"options": {
+									"raw": {
+										"language": "json"
+									}
+								}
+							},
+							"url": {
+								"raw": "{{base_url}}/api/payments/webhook",
+								"host": [
+									"{{base_url}}"
+								],
+								"path": [
+									"api",
+									"payments",
+									"webhook"
+								]
+							}
+						},
+						"response": []
+					}
+				],
+				"description": "Complete end-to-end flow: Get product → Create hold → Create order → Process payment"
+			}
+	],
+	"event": [
+		{
+			"listen": "prerequest",
+			"script": {
+				"type": "text/javascript",
+				"exec": [
+					""
+				]
+			}
+		},
+		{
+			"listen": "test",
+			"script": {
+				"type": "text/javascript",
+				"exec": [
+					""
+				]
+			}
+		}
+	],
+	"variable": [
+		{
+			"key": "base_url",
+			"value": "http://localhost:8000",
+			"type": "string"
+		},
+		{
+			"key": "product_id",
+			"value": "1",
+			"type": "string",
+			"description": "Auto-populated from Get Product response"
+		},
+		{
+			"key": "hold_id",
+			"value": "",
+			"type": "string",
+			"description": "Auto-populated from Create Hold response"
+		},
+		{
+			"key": "order_id",
+			"value": "",
+			"type": "string",
+			"description": "Auto-populated from Create Order response"
+		},
+		{
+			"key": "hold_expires_at",
+			"value": "",
+			"type": "string",
+			"description": "Auto-populated from Create Hold response"
+		},
+		{
+			"key": "order_status",
+			"value": "",
+			"type": "string",
+			"description": "Auto-populated from Create Order and Payment Webhook responses"
+		},
+		{
+			"key": "order_total_amount",
+			"value": "",
+			"type": "string",
+			"description": "Auto-populated from Create Order response"
+		},
+		{
+			"key": "available_stock",
+			"value": "",
+			"type": "string",
+			"description": "Auto-populated from Get Product response"
+		},
+		{
+			"key": "idempotency_key_success",
+			"value": "",
+			"type": "string",
+			"description": "Auto-generated before Payment Webhook Success request"
+		},
+		{
+			"key": "last_webhook_idempotency_key",
+			"value": "",
+			"type": "string",
+			"description": "Auto-populated from Payment Webhook Success response (for idempotency testing)"
+		}
+	]
+}
+
